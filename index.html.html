@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LRC DATABASE v3.7</title>
+    <style>
+        /* --- 全局变量 --- */
+        :root {
+            --bg-gray: #f2f2f2;
+            --bg-white: #ffffff;
+            --text-dark: #333333;
+            --text-light: #666666;
+            --accent-red: #c0392b;
+            --border-color: #e0e0e0;
+            --content-font-size: 14px; /* 默认内容字号 */
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: "Helvetica Neue", Helvetica, Arial, "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-white);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+            color: var(--text-dark);
+            font-size: 14px;
+        }
+
+        /* --- 动态字体类 (应用 CSS 变量) --- */
+        .human-font { 
+            font-family: "SimSun", "Songti SC", serif; 
+            line-height: 1.8; 
+            font-size: var(--content-font-size); 
+            transition: font-size 0.2s;
+        }
+        .machine-font { 
+            font-family: Arial, sans-serif; 
+            line-height: 1.6; 
+            font-size: var(--content-font-size); 
+            transition: font-size 0.2s;
+        }
+
+        /* --- 左侧侧边栏 --- */
+        #sidebar {
+            width: 240px; 
+            background-color: var(--bg-gray);
+            display: flex; flex-direction: column; 
+            border-right: 1px solid #dcdcdc;
+            flex-shrink: 0;
+            z-index: 10;
+        }
+
+        .sidebar-header { 
+            padding: 40px 30px 20px; 
+            /* 分割线 */
+            border-bottom: 1px solid #ccc; 
+        }
+        .sidebar-title { 
+            font-size: 1.8rem; font-weight: 800; color: #222; letter-spacing: 1px; line-height: 1;
+        }
+        .sidebar-subtitle { 
+            font-size: 0.75rem; color: #888; margin-top: 5px; font-weight: 600; 
+        }
+        
+        .nav-group {
+            padding-top: 10px;
+            display: flex; flex-direction: column;
+        }
+
+        .nav-item {
+            padding: 15px 30px; 
+            cursor: pointer; color: #555; font-weight: 600; font-size: 0.95rem;
+            transition: all 0.2s; display: flex; justify-content: space-between; align-items: center;
+            border-left: 4px solid transparent;
+        }
+        .nav-item:hover { color: #000; background: #e8e8e8; }
+        .nav-item.active { background-color: #fff; border-left: 4px solid #333; color: #000; }
+        .badge { font-size: 0.8rem; color: #999; font-weight: normal; }
+
+        #reset-area { margin-top: auto; padding: 30px; text-align: center; }
+        .reset-link { 
+            font-size: 0.8rem; color: #bbb; text-decoration: none; cursor: pointer; 
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+        .reset-link:hover { color: var(--accent-red); }
+
+        /* --- 右侧主区域 --- */
+        #main-area { flex: 1; display: flex; flex-direction: column; background-color: #fff; position: relative;}
+        .page-section { display: none; flex-direction: column; height: 100%; width: 100%; }
+        .page-section.active { display: flex; }
+
+        /* --- Tab 栏 --- */
+        .tabs { 
+            display: flex; padding: 0 30px; background: var(--bg-gray); 
+            border-bottom: 1px solid #dcdcdc; height: 60px; align-items: flex-end; flex-shrink: 0;
+        }
+        .tab-btn {
+            padding: 0 5px 15px 5px; margin-right: 30px; cursor: pointer; color: #777; 
+            font-size: 0.9rem; font-weight: 700; border-bottom: 3px solid transparent; 
+            transition: color 0.2s; text-transform: uppercase;
+        }
+        .tab-btn:hover { color: #333; }
+        .tab-btn.active { color: #000; border-bottom: 3px solid #333; }
+
+        .tab-content { flex: 1; overflow-y: auto; position: relative; background-color: #fff; }
+        .tab-view { display: none; height: 100%; width: 100%; }
+        .tab-view.active { display: block; }
+
+        /* --- 搜索界面 --- */
+        #logs-search, #archives-search {
+            height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 100px;
+        }
+        .search-wrapper { position: relative; width: 100%; max-width: 480px; margin-bottom: 25px; padding: 0 20px;}
+        input[type="text"] {
+            width: 100%; padding: 15px 45px 15px 15px; border: 1px solid #ddd; border-radius: 2px;
+            font-size: 1rem; outline: none; color: #333; transition: border-color 0.2s; 
+        }
+        input[type="text"]:focus { border-color: #999; }
+        .search-btn-icon {
+            position: absolute; right: 35px; top: 50%; transform: translateY(-50%);
+            width: 18px; height: 18px; cursor: pointer; fill: #999;
+        }
+        .search-btn-icon:hover { fill: #333; }
+        .search-feedback { text-align: center; font-size: 0.9rem; color: var(--accent-red); height: 20px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        /* --- 列表界面 --- */
+        #logs-list, #archives-list { padding: 0; }
+        .file-list { display: flex; flex-direction: column; }
+        
+        .log-card, .archive-card { background: #fff; border-bottom: 1px solid #eee; }
+        
+        .log-header, .archive-header {
+            padding: 20px 40px; cursor: pointer; transition: background 0.2s;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .log-header:hover, .archive-header:hover { background: #fafafa; }
+        
+        .log-title, .archive-title { 
+            font-weight: 700; color: #333; font-size: 0.95rem; font-family: "Helvetica Neue", Arial, sans-serif;
+        }
+        .log-date, .archive-meta { font-size: 0.8rem; color: #aaa; letter-spacing: 0.5px; }
+        
+        /* 字体大小调节按钮 */
+        .font-toggle-btn {
+            margin-left: 15px; padding: 4px 8px; border: 1px solid #eee; border-radius: 4px;
+            font-size: 12px; color: #999; cursor: pointer; transition: all 0.2s; display: inline-block;
+        }
+        .font-toggle-btn:hover { background: #333; color: #fff; border-color: #333; }
+
+        .log-body, .archive-body { 
+            padding: 40px 60px; display: none; color: #444; background: #fff; border-bottom: 1px solid #eee;
+        }
+        .log-body.open, .archive-body.open { display: block; }
+        .log-body p, .archive-body p { margin-bottom: 20px; text-align: justify; }
+        .special-red { color: #8b0000; font-weight: bold; }
+
+        /* --- 移动端适配 (Responsive) --- */
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            
+            /* 侧边栏变顶部导航 */
+            #sidebar {
+                width: 100%; height: auto; border-right: none; border-bottom: 1px solid #ccc;
+                flex-direction: row; align-items: center; justify-content: space-between;
+                padding: 0;
+            }
+            .sidebar-header {
+                padding: 15px 20px; border-bottom: none; width: auto;
+            }
+            .sidebar-title { font-size: 1.2rem; }
+            .sidebar-subtitle { display: none; } /* 手机上隐藏副标题省空间 */
+            
+            .nav-group {
+                flex-direction: row; padding-top: 0; overflow-x: auto;
+            }
+            .nav-item {
+                padding: 20px 15px; border-left: none; border-bottom: 4px solid transparent; font-size: 0.85rem;
+            }
+            .nav-item.active {
+                border-left: none; border-bottom: 4px solid #333;
+            }
+            
+            #reset-area { display: none; } /* 手机上隐藏重置按钮，防止误触，或移到最底部 */
+
+            /* Tab 栏调整 */
+            .tabs { padding: 0 15px; height: 50px; }
+            .tab-btn { margin-right: 20px; padding-bottom: 10px; }
+
+            /* 内容区调整 */
+            .log-header, .archive-header { padding: 15px 20px; }
+            .log-body, .archive-body { padding: 20px 25px; }
+            
+            /* 搜索框调整 */
+            .search-wrapper { padding: 0 20px; max-width: 100%; }
+            #logs-search, #archives-search { padding-bottom: 50px; } /* 手机上位置微调 */
+        }
+
+    </style>
+</head>
+<body>
+
+    <nav id="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-title">LRC</div>
+            <div class="sidebar-subtitle">ARCHIVE RECOVERY</div>
+        </div>
+
+        <div class="nav-group">
+            <div class="nav-item active" onclick="switchPage('logs', this)">
+                <span>日志检索</span>
+                <span class="badge" id="log-count">2</span>
+            </div>
+            <div class="nav-item" onclick="switchPage('archives', this)">
+                <span>档案库</span>
+                <span class="badge" id="arch-count">0</span>
+            </div>
+        </div>
+
+        <div id="reset-area">
+            <span class="reset-link" onclick="resetGame()">FORMAT SYSTEM</span>
+        </div>
+    </nav>
+
+    <main id="main-area">
+
+        <!-- 日志页面 -->
+        <section id="page-logs" class="page-section active">
+            <div class="tabs">
+                <div class="tab-btn active" onclick="switchTab('logs', 'search')">SEARCH</div>
+                <div class="tab-btn" onclick="switchTab('logs', 'list')">INDEX</div>
+            </div>
+
+            <div class="tab-content">
+                <!-- 搜索页 -->
+                <div id="logs-search" class="tab-view active">
+                    <div class="search-wrapper">
+                        <input type="text" id="log-input" placeholder="Enter key..." onkeypress="handleEnter(event, 'log')">
+                        <svg class="search-btn-icon" viewBox="0 0 24 24" onclick="searchLog()">
+                            <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                        </svg>
+                    </div>
+                    <div id="log-feedback" class="search-feedback"></div>
+                </div>
+
+                <!-- 列表页 -->
+                <div id="logs-list" class="tab-view">
+                    <div class="file-list" id="log-file-container"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 档案页面 -->
+        <section id="page-archives" class="page-section">
+            <div class="tabs">
+                <div class="tab-btn active" onclick="switchTab('archives', 'search')">SEARCH</div>
+                <div class="tab-btn" onclick="switchTab('archives', 'list')">INDEX</div>
+            </div>
+
+            <div class="tab-content">
+                <!-- 搜索页 -->
+                <div id="archives-search" class="tab-view active">
+                    <div class="search-wrapper">
+                        <input type="text" id="arch-input" placeholder="Query..." onkeypress="handleEnter(event, 'arch')">
+                        <svg class="search-btn-icon" viewBox="0 0 24 24" onclick="searchArchive()">
+                            <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                        </svg>
+                    </div>
+                    <div id="arch-feedback" class="search-feedback"></div>
+                </div>
+
+                <!-- 列表页 -->
+                <div id="archives-list" class="tab-view">
+                    <div class="file-list" id="arch-file-container"></div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- 核心数据库 ---
+        const logsDB = [
+            {
+                id: "50",
+                key: ["default"],
+                date: "xxxxxxx",
+                title: "LOG #50/50 - 绝笔",
+                content: `看到这篇日志的你，会是谁呢？<br><br>我自知已走到人生的尽头，所做的一切也终是徒劳，却还是决定写下这篇绝笔，期盼这些古老繁复的文字还会再映入某人的眼帘。<br>为了阅读方便，我将系统设置为默认将所有文字自动翻译为古语。如果是看不懂古语的人拿到这台电脑，想必会直接将它报废吧。所以，如果你能读懂这些文字的话，我有想要告诉你的事。<br>我将自己来到这里后的经历的一切都写成了日志，储存在这台电脑里。所有文件都进行了加密处理，不会直接展现在列表中，但只需要搜索每篇日志对应的日期，就能阅读那一天的记录。我猜，那些自言自语的文章里写着正在读这句话的你想知道的信息。<br>此外，我还偷偷保留了一份LRC的档案库，可以通过关键词找到相关存档。如果遇到陌生的名词或是没听说过的人名，可以试着查找有没有资料记录。<br><br>新历187年1月27日，我醒来的日子，也是我写下第一篇日志的日子。<br>如果你真的想要知道这一切，就从那里开始吧。`,
+                unlocked: true
+            },
+            {
+                id: "01",
+                key: ["1870127"], 
+                date: "1870127",
+                title: "LOG #01/50 - 1870127",
+                content: `此刻坐在这台电脑前，我仍隐约怀疑周围的一切都是幻觉。总之，将记忆整理为文字，或许能让我抓住一些现实的触感。<br><br>从漫长的睡眠中醒来时，身边的人口中正说着我从未听过的语言。<br>那奇异的发音在我所知的任何一种语言中都不存在，其陌生和诡谲令我恐惧。我在刹那间怀疑自己身处地球文明之外，但眼前的众人又确实长着人类的模样。<br>疑惑和不安生长着。就在我想要出声说些什么的一刻，离我最近的女孩忽然俯下身来看向我。<br>以尚在学话的幼儿般笨拙的腔调，她用我的母语对我说了声「你好」。<br><br>在完全醒来后，我阅读了女孩递给我的资料。从中，我得知我在冷冻睡眠舱中沉睡了数百年，在这段时间里，世界已天翻地覆。人类集体性的患上了「失语症」，语言不复存在。书写文字首先灭绝，口语表达也随之退化，重症患者口中只能发出咿咿呀呀的原始呼号。<br>仍保留有语言能力的人类建立起语言复现中心，造词，定立发音规则，规范语法，重造文字，并将这种全新的语言传播出去，带领人类重拾语言。<br>与此同时，为了能继承灾害前人类的文明成果，古语破译工作也以残留古语能力的人类领头开始。然而，由于大部分古语已彻底失传，这项工作进度缓慢。<br>而在建筑设施恢复的过程中，他们发现了一个来自灾害前的冷冻睡眠舱，且沉睡于其中之人（即我）仍有生命迹象。<br>于是，作为当今世界上唯一一个仍可能完整保留古语能力的人类，我被唤醒了，来到一个牙牙学语的世界。<br>向我问好的女孩叫铃卷，是中心最年轻的研究员。<br><br>中心承诺将保障我从今往后的生活，同时希望我能协助古语翻译工作，继承人类文明。<br>于是，我成为了语言复现中心最独特的员工。<br><br>工作人员将我带到宿舍，给了我这台电脑。铃卷发邮件告诉我，电脑可以用来写日志、查资料，复原语言的翻译任务等等也会一并发过来。她写的邮件语序颠三倒四，错字漏字也很多，但不至于完全看不懂。愿意用我的语言与我通讯，已经十分令人感激。为了练习系统操作，也为了检测我的记忆是否有受损，我很快收到了第一份任务，只需要根据图片标注上对应的单词即可。顺利完成后，我不禁想，如果只是需要我完成类似的任务的话，生活可谓十分轻松。<br>去吃晚饭时，我在食堂遇到了铃卷小姐。她努力用我的语言与我交谈，说不清楚的地方配合肢体语言或是在纸上写写画画。她告诉我大家都非常高兴于我的出现。我询问她能否教我新语，她似乎很惊讶我会对此感兴趣。我们约定每天抽出一些时间交换彼此的语言，我教她古语，她教我新语。<br>铃卷小姐身上有一种独特的活力，与这个设施的萧条气质格格不入。和她交谈很愉快，哪怕沟通很艰难。<br><br>晚饭后，我回到自己的房间，望着夜空发呆。明明刚从数百年的睡眠中醒来，居然还会产生困意。我从中感觉到自己的生命力，宽心了一些。<br>就这样按部就班的在陌生的时代生活下去似乎也无妨，但我清楚的听见自己脑中提问的声音。<br><span class="special-red">我为何会沉睡？我曾经是谁，现在又是谁？</span><br>那些被我丢在了漫漫长夜里的种种，此刻化作恐惧爬上我的脊背。<br>在配合这里的工作的同时，我也不能忘记自己想要找到的答案。记录很重要。我想尽量保证至少每周写一次日志记下自己了解到的信息。`,
+                unlocked: false
+            },
+            {
+                id: "02",
+                key: ["1870203"], 
+                date: "1870203",
+                title: "LOG #02/50 - 1870203",
+                content: `这里的生活规律且舒适。我每天按时吃饭，充分活动身体，与铃卷互相学习彼此的语言，长眠在身体里留下的麻木与浑浊很快被扫净，在感觉上类似于重获新生。<br><br>这一周里，我对这里的情况有了初步了解。首先，这个时代的饭菜几乎只有维持生命这一项功能。一开始，我还以为是自己的味觉尚未完全恢复，但我现在已经不得不承认，食物的寡淡是客观的。人们也试着发明了一些调味料和菜品，但尝起来都有种别扭的错位感。毕竟目前世界还处于重建阶段，对于美食的追求似乎是太奢侈了。<br>然后，关于外面的世界，正常的秩序已经基本恢复，只是一切都运行得缓慢而生涩。人们看起来只是鹦鹉学舌般模仿着灾害前的世界，却不清楚自己这样做的理由。不过，因为人口锐减，生产长时间停滞，生态环境好了很多。无论走到哪里，空气总是清新的。<br><br>关于新语，我也有了一定认识。本质上，这是一种克里奥尔语。铃卷口中的很多词汇能听见来自古语不同语言的影子，混杂在一起。我猜测是当时世界各地的幸存者聚在一起，将各自记忆中母语的残片拼拼凑凑，再经过一些变迁形成的。<br>作为紧急情况下被生造出来的语言，它表现出彻底的功能性和简洁。新语的音素极少，只有最简单的辅音与元音的组合，声调的起伏也极少，听起来像某种机械的节拍。书写文字则是典型的音素文字，一个符号对应一个音素，将辅音的符号与元音的符号写在一起便可构成字符，类似古语中的韩语。其字形同样简单，由基础的线条和符号构成。<br>正因这些特点，我学得很快，几天内便可进行简单的日常对话。相对的，铃卷的古语学习就要艰难得多。我不是专业的语言老师，讲得很笨拙。我本想按部就班从拼音开始，但很快意识到她并不认识字母，于是不得不先介绍英文字母。她对那些被细分的元音感到困惑，也头疼于发音和文字的分离，但还是在学习的过程中展露出不凡的天赋。回想她向我说的那句问好，和用古语给我写的邮件，居然都是自己学习摸索的成果，堪称奇才。<br><br>……`,
+                unlocked: false
+            }
+        ];
+
+        const archivesDB = [
+            {
+                id: "A-01",
+                key: ["失语症", "失语"],
+                title: "失语症患者数量激增 专家提醒采取措施预防",
+                type: "新闻",
+                content: `关于失语症的一篇报道...`,
+                unlocked: false
+            }
+        ];
+
+        // --- 字体调节逻辑 ---
+        let fontSizeLevel = 0; // 0=small, 1=med, 2=large
+        const fontSizes = ["14px", "16px", "18px"];
+
+        function toggleFontSize(e) {
+            e.stopPropagation(); // 防止触发折叠
+            fontSizeLevel = (fontSizeLevel + 1) % 3;
+            document.documentElement.style.setProperty('--content-font-size', fontSizes[fontSizeLevel]);
+        }
+
+        // --- 核心功能 ---
+
+        window.onload = function() {
+            loadGame();
+            refreshUI();
+        }
+
+        function refreshUI() {
+            const logContainer = document.getElementById('log-file-container');
+            logContainer.innerHTML = "";
+            let logCount = 0;
+            
+            [...logsDB].sort((a,b) => parseInt(a.id) - parseInt(b.id)).forEach(log => {
+                if (log.unlocked) {
+                    logCount++;
+                    const div = document.createElement('div');
+                    div.className = "log-card";
+                    div.innerHTML = `
+                        <div class="log-header" onclick="toggleItem(this)">
+                            <div>
+                                <span class="log-title">${log.title}</span>
+                            </div>
+                            <div style="display:flex; align-items:center;">
+                                <span class="log-date">${log.date}</span>
+                                <div class="font-toggle-btn" onclick="toggleFontSize(event)">A</div>
+                            </div>
+                        </div>
+                        <div class="log-body human-font">${log.content}</div>
+                    `;
+                    logContainer.appendChild(div);
+                }
+            });
+            document.getElementById('log-count').innerText = logCount;
+
+            const archContainer = document.getElementById('arch-file-container');
+            archContainer.innerHTML = "";
+            let archCount = 0;
+
+            [...archivesDB].forEach(arch => {
+                if (arch.unlocked) {
+                    archCount++;
+                    const div = document.createElement('div');
+                    div.className = "archive-card";
+                    div.innerHTML = `
+                        <div class="archive-header" onclick="toggleItem(this)">
+                            <span class="archive-title">${arch.title}</span>
+                            <div style="display:flex; align-items:center;">
+                                <span class="archive-meta">分类: ${arch.type}</span>
+                                <div class="font-toggle-btn" onclick="toggleFontSize(event)">A</div>
+                            </div>
+                        </div>
+                        <div class="archive-body machine-font">
+                            <p>${arch.content}</p>
+                        </div>
+                    `;
+                    archContainer.appendChild(div);
+                }
+            });
+            document.getElementById('arch-count').innerText = archCount;
+        }
+
+        function searchLog() {
+            const input = document.getElementById('log-input').value.trim().toLowerCase();
+            const feedback = document.getElementById('log-feedback');
+            if(!input) return;
+
+            const target = logsDB.find(log => log.key.includes(input));
+            if (target) {
+                if (target.unlocked) {
+                    feedback.innerText = "ALREADY UNLOCKED.";
+                } else {
+                    target.unlocked = true;
+                    saveGame();
+                    feedback.style.color = "#27ae60";
+                    feedback.innerText = "RESTORED: LOG #" + target.id;
+                    setTimeout(() => {
+                        feedback.innerText = "";
+                        document.getElementById('log-input').value = "";
+                        switchTab('logs', 'list');
+                        refreshUI();
+                    }, 800);
+                }
+            } else {
+                feedback.style.color = "var(--accent-red)";
+                feedback.innerText = "ACCESS DENIED: KEY INVALID.";
+            }
+        }
+
+        function searchArchive() {
+            const input = document.getElementById('arch-input').value.trim().toLowerCase();
+            const feedback = document.getElementById('arch-feedback');
+            if(!input) return;
+
+            const target = archivesDB.find(arch => arch.key.includes(input));
+            if (target) {
+                if (target.unlocked) {
+                    feedback.innerText = "ALREADY INDEXED.";
+                } else {
+                    target.unlocked = true;
+                    saveGame();
+                    feedback.style.color = "#27ae60";
+                    feedback.innerText = "INDEXED: " + target.title;
+                    setTimeout(() => {
+                        feedback.innerText = "";
+                        document.getElementById('arch-input').value = "";
+                        switchTab('archives', 'list');
+                        refreshUI();
+                    }, 800);
+                }
+            } else {
+                feedback.style.color = "var(--accent-red)";
+                feedback.innerText = "NO MATCHING RECORDS.";
+            }
+        }
+
+        function toggleItem(header) {
+            const body = header.nextElementSibling;
+            const isOpen = body.classList.contains('open');
+            const parent = header.parentElement.parentElement;
+            parent.querySelectorAll('.log-body, .archive-body').forEach(el => el.classList.remove('open'));
+            if (!isOpen) body.classList.add('open');
+        }
+
+        function switchPage(pageId, btn) {
+            document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+            // 侧边栏按钮状态 (处理移动端和PC端)
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById('page-' + pageId).classList.add('active');
+            btn.classList.add('active');
+        }
+
+        function switchTab(section, view) {
+            const parent = document.getElementById('page-' + section);
+            parent.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            const index = (view === 'search') ? 0 : 1;
+            parent.querySelectorAll('.tab-btn')[index].classList.add('active');
+            parent.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+            document.getElementById(`${section}-${view}`).classList.add('active');
+        }
+
+        function handleEnter(e, type) {
+            if(e.key === 'Enter') {
+                if(type === 'log') searchLog();
+                else searchArchive();
+            }
+        }
+
+        function saveGame() {
+            const saveData = {
+                uLogs: logsDB.filter(l => l.unlocked).map(l => l.id),
+                uArchs: archivesDB.filter(a => a.unlocked).map(a => a.id)
+            };
+            localStorage.setItem('lrc_db_v3_7', JSON.stringify(saveData));
+        }
+
+        function loadGame() {
+            const dataStr = localStorage.getItem('lrc_db_v3_7');
+            if (dataStr) {
+                const data = JSON.parse(dataStr);
+                data.uLogs?.forEach(id => { const t = logsDB.find(l => l.id == id); if(t) t.unlocked = true; });
+                data.uArchs?.forEach(id => { const t = archivesDB.find(a => a.id == id); if(t) t.unlocked = true; });
+            }
+        }
+
+        function resetGame() {
+            if(confirm("FORMAT ALL RECOVERED DATA?")) {
+                localStorage.removeItem('lrc_db_v3_7');
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
